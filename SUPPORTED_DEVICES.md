@@ -78,6 +78,8 @@ Additional experimental products:
 
 ## Smart Locks (category_id `jtmspro`)
 
+- **Tuya 291Y Smart Lock** (`jc9nsr2y`): battery, manual lock and authenticated Bluetooth unlock buttons, DP47 motor-state binary sensor, automatic-lock switch and delay, language and volume. Hardware tested on v2.11.0; DP47 may not be reported at startup or reconnection, so its cached value is not proof of current lock state. No native lock entity or alarm/fingerprint event support.
+
 - Raycube K7 Pro+ (product_id `xicdxood`).
 - LA-01 Smart lock (product_id `oyqux5vv`).
 - A1 PRO MAX (product_id `rlyxv7pe`).
