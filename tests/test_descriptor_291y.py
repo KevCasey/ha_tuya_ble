@@ -14,9 +14,7 @@ def test_291y_descriptor() -> None:
     assert product is not None
     assert product.model_name == "291Y"
     assert product.sensitive_dp_ids == {71}
-    assert get_mapped_dp_ids("jtmspro", "jc9nsr2y") == {
-        8, 28, 31, 33, 36, 46, 47, 71
-    }
+    assert get_mapped_dp_ids("jtmspro", "jc9nsr2y") == {8, 28, 31, 33, 36, 46, 47, 71}
     assert not product.get("lock")
     assert not product.get("event")
 
