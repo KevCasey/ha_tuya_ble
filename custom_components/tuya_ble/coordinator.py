@@ -57,6 +57,7 @@ class TuyaBLECoordinator(DataUpdateCoordinator[dict[str, Any]]):
         # Reports are visible only during their synchronous listener dispatch.
         self.last_updates: tuple[TuyaBLEDataPoint, ...] = ()
         self.report_generation = 0
+        self.lock_state_report_generation: int | None = None
         device.register_connected_callback(self._async_handle_connect)
         device.register_callback(self._async_handle_update)
         device.register_disconnected_callback(self._async_handle_disconnect)
@@ -295,6 +296,12 @@ class TuyaBLECoordinator(DataUpdateCoordinator[dict[str, Any]]):
     def _async_handle_update(self, updates: list[TuyaBLEDataPoint]) -> None:
         """Broadcast coordinator listeners and fire fingerbot button events."""
         self._async_handle_connect()
+        if (
+            self.device.category == "jtmspro"
+            and self.device.product_id == "jc9nsr2y"
+            and any(update.dp_id == 47 for update in updates)
+        ):
+            self.lock_state_report_generation = self.report_generation
         self.last_updates = tuple(updates)
         try:
             self.async_set_updated_data({})
@@ -407,11 +414,18 @@ class TuyaBLECoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.report_generation += 1
         self.last_updates = ()
         self._linked = False
+        if self.device.category == "jtmspro" and self.device.product_id == "jc9nsr2y":
+            self.async_update_listeners()
         if not self.device.keep_connection:
             self.async_update_listeners()
             return
         if self._unsub_disconnect is None:
-            delay: float = SET_DISCONNECTED_DELAY
+            delay: float = (
+                30
+                if self.device.category == "jtmspro"
+                and self.device.product_id == "jc9nsr2y"
+                else SET_DISCONNECTED_DELAY
+            )
             _LOGGER.debug(
                 "%s: Disconnected, marking as disconnected in %ss",
                 self.device.address,
