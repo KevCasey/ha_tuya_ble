@@ -50,10 +50,12 @@ entities:
       icon: mdi:translate
       options: ["Chinese (Simplified)", "English", "Spanish"]
       enum_values: [0, 1, 2]
+      dp_type: 4
       force_add: true
     - dp_id: 31
       name: Lock Volume
       icon: mdi:volume-high
       options: ["Mute", "Low", "Normal", "High"]
       enum_values: [0, 1, 2, 3]
+      dp_type: 4
       force_add: true
