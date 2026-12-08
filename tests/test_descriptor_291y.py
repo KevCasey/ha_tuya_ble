@@ -48,8 +48,10 @@ def test_291y_descriptor() -> None:
 
     language, volume = product.get("select")
     assert language.dp_id == 28
+    assert language.dp_type == 4
     assert language.options == ["Chinese (Simplified)", "English", "Spanish"]
     assert language.extra["enum_values"] == [0, 1, 2]
     assert volume.dp_id == 31
+    assert volume.dp_type == 4
     assert volume.options == ["Mute", "Low", "Normal", "High"]
     assert volume.extra["enum_values"] == [0, 1, 2, 3]
