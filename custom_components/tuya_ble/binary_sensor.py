@@ -158,6 +158,16 @@ class TuyaBLEBinarySensor(TuyaBLEEntity, BinarySensorEntity):
         result = super().available
         if result and self._mapping.is_available is not None:
             result = self._mapping.is_available(self, self._product)
+        if (
+            result
+            and self.device.category == "jtmspro"
+            and self.device.product_id == "jc9nsr2y"
+            and self._mapping.dp_id == 47
+        ):
+            result = (
+                self._coordinator.lock_state_report_generation
+                == self._coordinator.report_generation
+            )
         return result
 
 

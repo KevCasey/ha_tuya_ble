@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from contextlib import ExitStack
+from datetime import timedelta
 import logging
 from pathlib import Path
 from types import SimpleNamespace
@@ -14,7 +15,9 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import entity_registry as er
+from homeassistant.util import dt as dt_util
 import pytest
+from pytest_homeassistant.common import async_fire_time_changed
 
 from custom_components.tuya_ble import async_setup_entry, async_unload_entry
 from custom_components.tuya_ble.const import (
@@ -427,6 +430,10 @@ async def test_reload_lifecycle_restores_new_check_without_bluetooth(
     finally:
         for task in deps["background_tasks"]:
             task["target"].close()
+        # Complete the config-entry store's deferred write before teardown.
+        await hass.async_block_till_done()
+        async_fire_time_changed(hass, dt_util.utcnow() + timedelta(minutes=1))
+        await hass.async_block_till_done()
 
 
 async def test_refresh_cancellation_does_not_write(hass: HomeAssistant) -> None:
