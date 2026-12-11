@@ -142,3 +142,44 @@ async def test_ggq_fault_sensor_reads_a_bitmap_payload(hass: HomeAssistant) -> N
     coordinator.async_set_updated_data({})
     await hass.async_block_till_done()
     assert entity.is_on is True
+
+
+async def test_291y_state_requires_fresh_report_after_disconnect(
+    hass: HomeAssistant,
+) -> None:
+    """Cached DP47 must not become available until a new session reports it."""
+    device, coordinator, product = build_context(hass)
+    device._device_info = make_credentials(category="jtmspro", product_id="jc9nsr2y")
+    mapping = binary_sensor.get_mapping_by_device(device)[0]
+    entity = binary_sensor.TuyaBLEBinarySensor(
+        hass, coordinator, device, product, mapping
+    )
+    await entity.async_added_to_hass()
+    try:
+        await connect(coordinator)
+        assert not entity.available
+        add_dp(device, 47, TuyaBLEDataPointType.DT_BOOL, True)
+        state = device.datapoints[47]
+        assert state is not None
+        coordinator._async_handle_update([state])
+        assert entity.available
+        assert entity.is_on is True
+
+        coordinator._async_handle_disconnect()
+        assert not entity.available
+        await connect(coordinator)
+        add_dp(device, 8, TuyaBLEDataPointType.DT_VALUE, 80)
+        battery = device.datapoints[8]
+        assert battery is not None
+        coordinator._async_handle_update([battery])
+        assert not entity.available
+
+        add_dp(device, 47, TuyaBLEDataPointType.DT_BOOL, False)
+        state = device.datapoints[47]
+        assert state is not None
+        coordinator._async_handle_update([state])
+        assert entity.available
+        assert entity.is_on is False
+    finally:
+        await coordinator.async_shutdown()
+        await hass.async_block_till_done()

@@ -891,3 +891,35 @@ async def test_start_on_demand_without_poll(hass: HomeAssistant) -> None:
         _start_on_demand(coordinator, poll_interval=0)
     track_interval.assert_not_called()
     assert coordinator.poll_interval == 0
+
+
+async def test_291y_disconnect_invalidates_session_and_uses_short_delay(
+    hass: HomeAssistant,
+) -> None:
+    """The 291Y invalidates its state immediately and uses a 30-second delay."""
+    device = make_status_device()
+    device._device_info = make_credentials(category="jtmspro", product_id="jc9nsr2y")
+    coordinator = TuyaBLECoordinator(hass, device)
+    coordinator._async_handle_update(
+        _receive(device, 47, TuyaBLEDataPointType.DT_BOOL, True, b"\x01")
+    )
+    await hass.async_block_till_done()
+    generation = coordinator.report_generation
+    assert coordinator.lock_state_report_generation == generation
+    observed: list[int] = []
+    remove = coordinator.async_add_listener(
+        lambda: observed.append(coordinator.report_generation)
+    )
+    try:
+        with patch(
+            "custom_components.tuya_ble.coordinator.async_call_later"
+        ) as schedule:
+            coordinator._async_handle_disconnect()
+            schedule.assert_called_once_with(hass, 30, coordinator._set_disconnected)
+        assert coordinator.connected is True
+        assert coordinator.report_generation == generation + 1
+        assert coordinator.lock_state_report_generation == generation
+        assert observed == [generation + 1]
+    finally:
+        remove()
+        await coordinator.async_shutdown()
