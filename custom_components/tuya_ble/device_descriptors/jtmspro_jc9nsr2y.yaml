@@ -41,7 +41,6 @@ entities:
     - dp_id: 71
       name: Unlock Now
       icon: mdi:lock-open-variant-outline
-      dp_type: 0
       force_add: true
       handlers:
         write: lock.command.press_timestamped_unlock
@@ -51,10 +50,12 @@ entities:
       icon: mdi:translate
       options: ["Chinese (Simplified)", "English", "Spanish"]
       enum_values: [0, 1, 2]
+      dp_type: 4
       force_add: true
     - dp_id: 31
       name: Lock Volume
       icon: mdi:volume-high
       options: ["Mute", "Low", "Normal", "High"]
       enum_values: [0, 1, 2, 3]
+      dp_type: 4
       force_add: true
