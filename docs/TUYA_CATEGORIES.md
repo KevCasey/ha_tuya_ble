@@ -28,13 +28,14 @@ is how most of the categories below got their first device.
 | `wsdcg`   | Temperature and humidity sensor            |                                                                                                                                                                                                                     |
 | `cl`      | Curtain                                    | Curtain **motors**. `_category_cl.yaml` supplies the default `cover` entity. Curtain robots are a different code — see [gotchas](#gotchas).                                                                         |
 | `kg`      | Switch                                     | Officially **Switch**. Fingerbot Plus is sold under it, which is why the [README table](../README.md#supported-device-categories) groups `kg` with `szjqr`. See [gotchas](#gotchas).                                |
+| `dcq`     | Laser cat toy (undocumented)               | Petoneer Smart Dot. Not in Tuya's published category list; the code comes from the device's cloud record.                                                                                                           |
 | `wk`      | Thermostat                                 |                                                                                                                                                                                                                     |
 | `dcb`     | _not in Tuya's list_                       | Not in Tuya's published list. PARKSIDE smart batteries.                                                                                                                                                             |
 | `zwjcy`   | Soil sensor - plant monitor (undocumented) |                                                                                                                                                                                                                     |
 | `qn`      | Heater                                     | MaXpeedingRods diesel parking heater.                                                                                                                                                                               |
 | `qt`      | _not in Tuya's list_                       | MaXpeedingRods MXR4000GT inverter generator.                                                                                                                                                                        |
 | `ccjqr`   | _not in Tuya's list_                       | Window cleaning robot (CHYW200.ABIR). The ha-tuya-ble fork first filed it under `cxjmb`; the device reports `ccjqr`.                                                                                                |
-| `gcj`     | _not in Tuya's list_                       | PARKSIDE robot lawn mowers. Experimental.                                                                                                                                                                           |
+| `gcj`     | _not in Tuya's list_                       | PARKSIDE robot lawn mowers.                                                                                                                                                                                         |
 | `co2bj`   | CO2 detector                               |                                                                                                                                                                                                                     |
 | `dd`      | Strip lights                               | Strip lights. `_category_dd.yaml` supplies the default `light` entity for every `dd` product that does not define its own.                                                                                          |
 | `xdd`     | Ceiling light                              | Ceiling lights. The one product here (`6tny2vqxktdzowt1`, Globo) declares its own `light` entity rather than inheriting a category default, because its data points are unverified.                                 |
@@ -43,8 +44,9 @@ is how most of the categories below got their first device.
 | `jsq`     | Humidifier                                 | The one product here (`if1nolcm`) is a Dituo aroma diffuser.                                                                                                                                                        |
 | `slj`     | _not in Tuya's list_                       | Not in Tuya's published list. RESTMO FML026A water meter.                                                                                                                                                           |
 | `swtz`    | Cooking thermometer (undocumented)         | Cooking thermometers (GRILLMEISTER / SK-T100, BTH08). No category default; each product declares its own probes.                                                                                                    |
-| `sh`      | _not verified_                             | Yieryi BLE-YL01 water quality monitor, experimental read-only gateway-schema subset. No category default; direct BLE operation remains untested.                                                                    |
-| `dr`      | Electric blanket                           | Electric blanket. Goldair Platinum SmartSleep, experimental. No category default.                                                                                                                                   |
+| `sh`      | _not verified_                             | Yieryi BLE-YL01 water quality monitor, read-only gateway-schema subset. No category default.                                                                                                                        |
+| `dr`      | Electric blanket                           | Electric blanket. Goldair Platinum SmartSleep. No category default.                                                                                                                                                 |
+| `xbx`     | _not in Tuya's list_                       | Bluetooth car fridge / cooler box (`boagb65r`). Not in Tuya's published list; the code comes from the device's cloud record.                                                                                        |
 
 To see the products in a category:
 
@@ -67,9 +69,9 @@ These turn up in log lines and issue reports but are not categories with descrip
 
 The 138 category codes in Tuya's developer documentation, for reading a log line or a
 cloud response. Ones marked _undocumented_ are absent from that documentation but are known
-from shipped devices. ✓ marks the 17 of the 23 categories this integration supports that
-appear in Tuya's list. The other six, `ccjqr`, `dcb`, `gcj`, `qt`, `slj` and `znhsb`, are not in Tuya's
-documentation at all, so they have no row here — they are in the table above.
+from shipped devices. ✓ marks a category this integration supports that appears in Tuya's
+list. Categories absent from that list (`ccjqr`, `dcb`, `dcq`, `gcj`, `qt`, `slj`, `xbx`,
+`znhsb`) have no row here — they are in the table above.
 
 | Category      | Official name                                                      | Used here |
 | ------------- | ------------------------------------------------------------------ | :-------: |
