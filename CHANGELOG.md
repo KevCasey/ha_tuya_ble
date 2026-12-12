@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning].
 
 ## [Unreleased]
 
+## [2.13.0] - 2026-12-12
+
+### Added
+
+- **Account-wide device lookup for exact UUID misses** (#294): when a home-scoped lookup finds no device, setup now queries the authenticated account-wide device list with bounded page, record and time limits. Only an exact UUID with a matching advertised product and descriptor category is accepted; ambiguous or malformed records are refused, and a matched record is enriched through the SDK device repository before credentials are built. The advertised product ID is forwarded from Bluetooth discovery into credential lookup.
+- **Brightness Thermometer (`ldcg` / `nbb3feq2`)** (#297): illuminance (DP 2, lx), battery (DP 4), temperature (DP 6, tenths of a degree) and humidity (DP 7, tenths of a percent) from the device's cloud schema. The 10–100 lx brightness-sensitivity setting on DP 9 is left out. The bare data-point IDs are listed as legacy keys so entities from a hand-written local descriptor are adopted instead of duplicated. Thanks to @Basenji1972 for the descriptor and documentation.
+- **Pulido P13 (`jtmspro` / `kdq0tdbz`)** (#298): a `jtmspro` descriptor so P13 units reporting that category resolve, rather than only the existing `ms`-only entry. Only cloud-schema-evidenced status diagnostics and writable settings are mapped: DP 47 stays read-only and no unverified unlock or RAW commands are exposed. RAW data points 61, 71 and 73 are marked sensitive and battery-state labels are added.
+
+### Fixed
+
+- **QR login submission stays responsive** (#295): the Tuya SDK login-result poll now runs as a cancellable background task shown as a progress step, bounded to 10 seconds per poll. A still-pending scan is distinguished from an explicit failure or SDK error; the issued QR token is preserved on timeout, cancellation and neutral responses, and only verified login data advances the flow. Pending QR tasks are cancelled when the config or options flow is removed.
+
 ## [2.12.0] - 2026-12-11
 
 ### Added
