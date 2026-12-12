@@ -7,8 +7,23 @@ and this project adheres to [Semantic Versioning].
 
 ## [Unreleased]
 
+## [2.13.0] - 2026-12-12
+
 ### Added
 
+- **Account-wide device lookup for exact UUID misses** (#294): when a home-scoped lookup finds no device, setup now queries the authenticated account-wide device list with bounded page, record and time limits. Only an exact UUID with a matching advertised product and descriptor category is accepted; ambiguous or malformed records are refused, and a matched record is enriched through the SDK device repository before credentials are built. The advertised product ID is forwarded from Bluetooth discovery into credential lookup.
+- **Brightness Thermometer (`ldcg` / `nbb3feq2`)** (#297): illuminance (DP 2, lx), battery (DP 4), temperature (DP 6, tenths of a degree) and humidity (DP 7, tenths of a percent) from the device's cloud schema. The 10–100 lx brightness-sensitivity setting on DP 9 is left out. The bare data-point IDs are listed as legacy keys so entities from a hand-written local descriptor are adopted instead of duplicated. Thanks to @Basenji1972 for the descriptor and documentation.
+- **Pulido P13 (`jtmspro` / `kdq0tdbz`)** (#298): a `jtmspro` descriptor so P13 units reporting that category resolve, rather than only the existing `ms`-only entry. Only cloud-schema-evidenced status diagnostics and writable settings are mapped: DP 47 stays read-only and no unverified unlock or RAW commands are exposed. RAW data points 61, 71 and 73 are marked sensitive and battery-state labels are added.
+
+### Fixed
+
+- **QR login submission stays responsive** (#295): the Tuya SDK login-result poll now runs as a cancellable background task shown as a progress step, bounded to 10 seconds per poll. A still-pending scan is distinguished from an explicit failure or SDK error; the issued QR token is preserved on timeout, cancellation and neutral responses, and only verified login data advances the flow. Pending QR tasks are cancelled when the config or options flow is removed.
+
+## [2.12.0] - 2026-12-11
+
+### Added
+
+- **Luminea Home Control ZX-7662 (`wsdcg` / `2u2pufry`)**: temperature (DP 1, tenths of a degree), humidity (DP 2), battery (DP 4) and a disabled-by-default °C/°F select (DP 9), from the device's cloud schema in Home Assistant diagnostics and verified with live readings on two devices. Same layout as `zqeaw7pi`.
 - **Temperature Humidity Sensor (`wsdcg` / `ccqhvfjx`, #282, experimental)**: temperature (DP 1, tenths of a degree), humidity (DP 2) and battery (DP 4), from the reporter's BLE debug logs. DPs 9, 23 and 24 stay unmapped because their meaning is unconfirmed.
 - **Bluetooth Smart TRV (`wkf` / `i34l2qqv`, #269, experimental)**: Auto-mode climate with target temperature (5–35 °C, 0.5 °C steps) and measured temperature, heating/idle action from the work state, child-lock and window-check switches, upper/lower temperature limits, battery, work-state and window-state diagnostics, from the reporter's Tuya cloud schema.
 - **Drawer Lock (`jtmspro` / `ahz7wpy9`, #257, experimental)**: battery, motor state, door status and last-used Bluetooth/remote-phone user IDs (disabled by default), from the reporter's cloud schema. DP71 `ble_unlock_check` is redacted from logs and diagnostics; no unlock command is exposed until a payload is captured and the handshake completes. The handshake fix is separate.
@@ -19,8 +34,10 @@ and this project adheres to [Semantic Versioning].
 
 ### Fixed
 
+- **FB61 keypad lock (`jtmspro` / `cwbkvo2r`)**: the user-id sensors keep their last value across a restart, including when the status dump arrives before the sensor is added, and publish a state change for a live unlock, including the same user unlocking again. A packet that carries several unlock ids publishes only the id that changed. A status dump is not published. A signed event time is kept, and an unlock whose device clock is more than two minutes behind is ignored and logged. Availability follows the lock's connection. Entity IDs are unchanged, and other devices are unchanged.
 - **Classic devices that stay silent after the default handshake (#257)**: setup now verifies a decoded classic identity over Bluetooth before creating an entry, trying a bounded set of handshake variants: the device's own frame, then the Tuya app's marker-`0x20` frame with and without its two-byte receive capacity, all with the legacy login. A variant that completes the authenticated read is saved as the connection profile and login, so later connections reuse the working shape. A device that never answers now shows the verification error (with the option to add it anyway for diagnostics) instead of loading as a dead entry. Each variant uses one connection, keeping the device's wrong-key counter bounded.
 - **Blind state flips at the end of travel (#261)**: covers now take their movement direction from a position change first, then from the control and work-state reports, and an end stop always settles the state. One contradictory open/close report from a Maxmarr tubular motor (`cl` / `mnet9kgf`) no longer shows the opposite state just before it corrects itself. The fix assumes the position is authoritative at 0/100 and the device enum order reported in #145.
+- **Bluetooth Cabinet Lock (`ms` / `gumrixyt`, #263)**: activate the temporary DP60 key and wait for a fresh successful device reply before sending DP61 separately. A reply carries no request identifier, so a delayed reply for the same member cannot be told apart from the current one; queued replies from an abandoned attempt are drained before the next sequence. Concurrent commands for the same device no longer interleave key setup and use; failed or unconfirmed setup prevents the command. The corrected sequence physically released the reporter's cabinet latch, while correcting the activation flag alone with bundled commands did not. Validation covers one device; key payloads remain redacted and physical lock state remains unknown.
 
 ## [2.11.0] - 2026-12-07
 

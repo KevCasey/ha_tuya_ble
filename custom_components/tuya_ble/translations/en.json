@@ -44,6 +44,7 @@
       "identity_not_decoded": "The identity in the Bluetooth advertisement could not be decoded.",
       "invalid_auth": "Invalid authentication",
       "login_error": "Login error ({code}): {msg}",
+      "qr_scan_pending": "Still waiting for the app scan. The QR code has not changed; submit again after approving it.",
       "invalid_uuid": "Enter the UUID as printable characters without spaces, at most 16 characters.",
       "invalid_local_key": "Enter the local key as printable characters without spaces, at least 6 characters.",
       "invalid_sec_key": "The security key must be exactly 16 characters without spaces.",
@@ -57,7 +58,8 @@
     "progress": {
       "fetch_mobile": "Retrieving this device's Bluetooth key and information...",
       "testing_credentials": "Probing device credentials: trying credential {done}...",
-      "verify_device": "Checking that Home Assistant can connect to the device over Bluetooth..."
+      "verify_device": "Checking that Home Assistant can connect to the device over Bluetooth...",
+      "wait_qr_scan": "Waiting for the app to confirm the QR code scan..."
     },
     "step": {
       "mobile_offer": {
@@ -536,8 +538,10 @@
         "state": {
           "high": "High",
           "low": "Low",
+          "medium": "Medium",
           "middle": "Medium",
-          "normal": "Normal"
+          "normal": "Normal",
+          "poweroff": "Power off"
         }
       },
       "carbon_dioxide": {
@@ -552,6 +556,9 @@
       },
       "humidity": {
         "name": "Humidity"
+      },
+      "illuminance": {
+        "name": "Illuminance"
       },
       "irrigation_schedule_zone1": {
         "name": "Schedule 1"
@@ -880,6 +887,12 @@
     },
     "ble_unlock_check_invalid": {
       "message": "The stored Bluetooth unlock check for this lock is not valid. Choose Refresh the lock unlock check in the integration options. Log in again with the QR code first if requested."
+    },
+    "lock_key_rejected": {
+      "message": "The lock rejected the temporary key, so it was not operated. Try again, and check the lock's battery if it keeps failing."
+    },
+    "lock_key_command_interrupted": {
+      "message": "The cabinet key was set up, but the connection dropped before the lock command was sent. The lock was not operated; try again."
     }
   },
   "issues": {
@@ -920,11 +933,15 @@
       "device_not_registered": "Device is not registered in Tuya cloud",
       "invalid_auth": "Invalid authentication",
       "login_error": "Login error ({code}): {msg}",
+      "qr_scan_pending": "Still waiting for the app scan. The QR code has not changed; submit again after approving it.",
       "invalid_local_key": "Enter the local key as printable characters without spaces, at least 6 characters.",
       "invalid_sec_key": "The security key must be exactly 16 characters without spaces.",
       "sec_key_not_used": "This device does not use a security key. Leave the field empty.",
       "invalid_idle_disconnect_delay": "Enter an idle delay from 5 to 3600 seconds.",
       "invalid_status_poll_interval": "Enter 0 to turn the status refresh off, or from 60 to 86400 seconds."
+    },
+    "progress": {
+      "wait_qr_scan": "Waiting for the app to confirm the QR code scan..."
     },
     "step": {
       "init": {

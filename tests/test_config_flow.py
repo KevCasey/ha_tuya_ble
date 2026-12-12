@@ -7,8 +7,9 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 import hashlib
+from types import SimpleNamespace
 from typing import Any, cast
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, call, patch
 
 from Crypto.Cipher import AES
 from homeassistant.const import CONF_ADDRESS
@@ -63,6 +64,15 @@ async def _finish_probe(flow: TuyaBLEConfigFlow) -> Any:
     return await flow.async_step_probe_finish()
 
 
+async def _finish_qr_scan(flow: TuyaBLEConfigFlow | TuyaBLEOptionsFlow) -> Any:
+    """Complete the background QR poll through the public progress steps."""
+    assert flow._qr_task is not None
+    await flow._qr_task
+    progress = await flow.async_step_scan()
+    assert progress["type"] == FlowResultType.SHOW_PROGRESS_DONE
+    return await flow.async_step_scan_finish()
+
+
 class FakeLogin:
     """Fake login control used to stub out cloud login calls."""
 
@@ -105,6 +115,7 @@ class FakeManager:
         self.credentials = credentials
         self.initialized = False
         self.calls: list[tuple[str, bool]] = []
+        self.product_ids: list[str | None] = []
         self.refreshes = 0
 
     async def initialize(self) -> None:
@@ -116,9 +127,11 @@ class FakeManager:
         uuid: str,
         *,
         force_update: bool = False,
+        product_id: str | None = None,
     ) -> TuyaBLEDeviceCredentials | None:
         """Return the fake credentials and record the call."""
         self.calls.append((uuid, force_update))
+        self.product_ids.append(product_id)
         return self.credentials
 
     async def async_refresh(self) -> None:
@@ -199,6 +212,8 @@ def build_flow(
     flow._data = {}
     flow.context = {}
     flow._qr_login_control = FakeLogin(qr_success, login_success)
+    flow._qr_code = "token123"
+    flow._qr_user_code = "user1"
     return flow
 
 
@@ -223,6 +238,8 @@ def build_options_flow(
     flow.context = {}
     flow.handler = entry.entry_id
     flow._qr_login_control = FakeLogin(qr_success, login_success)
+    flow._qr_code = "token123"
+    flow._qr_user_code = "user1"
     return flow, entry
 
 
@@ -306,6 +323,11 @@ async def test_async_step_qr_submit(hass: HomeAssistant) -> None:
         ),
     ):
         result = await flow.async_step_qr(user_input={})
+        assert result["type"] in (
+            FlowResultType.SHOW_PROGRESS,
+            FlowResultType.SHOW_PROGRESS_DONE,
+        )
+        result = await _finish_qr_scan(flow)
     assert result["type"] == FlowResultType.ABORT
     assert result["reason"] == "no_unconfigured_devices"
     assert manager.initialized is True
@@ -315,9 +337,14 @@ async def test_async_step_scan_login_error(hass: HomeAssistant) -> None:
     """Test the scan step handling a login error."""
     flow = build_flow(hass, login_success=False)
     result = await flow.async_step_scan({})
+    assert result["type"] in (
+        FlowResultType.SHOW_PROGRESS,
+        FlowResultType.SHOW_PROGRESS_DONE,
+    )
+    result = await _finish_qr_scan(flow)
     assert result["type"] == FlowResultType.FORM
     assert result["step_id"] == "qr"
-    assert result["errors"]["base"] == "login_error"  # type: ignore[index]
+    assert result["errors"]["base"] == "login_error"
 
 
 async def test_async_step_scan_success(hass: HomeAssistant) -> None:
@@ -348,6 +375,11 @@ async def test_async_step_scan_success(hass: HomeAssistant) -> None:
         ),
     ):
         result = await flow.async_step_scan({})
+        assert result["type"] in (
+            FlowResultType.SHOW_PROGRESS,
+            FlowResultType.SHOW_PROGRESS_DONE,
+        )
+        result = await _finish_qr_scan(flow)
     assert result["type"] == FlowResultType.ABORT
     assert result["reason"] == "no_unconfigured_devices"
     assert manager.initialized is True
@@ -394,11 +426,17 @@ async def test_bluetooth_flow_sets_up_discovery_directly_after_login(
         patch(_CLASSIC_DETECT, side_effect=_verified_classic),
     ):
         result = await flow.async_step_scan({})
+        assert result["type"] in (
+            FlowResultType.SHOW_PROGRESS,
+            FlowResultType.SHOW_PROGRESS_DONE,
+        )
+        result = await _finish_qr_scan(flow)
         assert result["type"] == FlowResultType.SHOW_PROGRESS
         result = await _finish_probe(flow)
     assert result["type"] == FlowResultType.CREATE_ENTRY
     assert result["title"] == "Irrigation (Irrigation - Main)"
     assert manager.calls == [("0237f144b99142e6", False)]
+    assert manager.product_ids == [None]
     entry_data = cast(dict[str, Any], result["data"])
     assert entry_data[CONF_UUID] == "0237f144b99142e6"
     assert entry_data["device_id"] == "bfd2847bb05f5dbca9t4uj"
@@ -885,8 +923,12 @@ async def test_options_qr_form(hass: HomeAssistant) -> None:
 async def test_options_qr_submit(hass: HomeAssistant) -> None:
     """Test the options QR step submitting credentials."""
     flow, _ = build_options_flow(hass)
-    flow._qr_user_code = "user1"
     result = await flow.async_step_qr(user_input={})
+    assert result["type"] in (
+        FlowResultType.SHOW_PROGRESS,
+        FlowResultType.SHOW_PROGRESS_DONE,
+    )
+    result = await _finish_qr_scan(flow)
     assert result["type"] == FlowResultType.CREATE_ENTRY
     assert result["data"][CONF_USER_CODE] == "user1"
 
@@ -894,8 +936,12 @@ async def test_options_qr_submit(hass: HomeAssistant) -> None:
 async def test_options_scan_success(hass: HomeAssistant) -> None:
     """Test the options scan step submitting credentials."""
     flow, _ = build_options_flow(hass)
-    flow._qr_user_code = "user1"
     result = await flow.async_step_scan({})
+    assert result["type"] in (
+        FlowResultType.SHOW_PROGRESS,
+        FlowResultType.SHOW_PROGRESS_DONE,
+    )
+    result = await _finish_qr_scan(flow)
     assert result["type"] == FlowResultType.CREATE_ENTRY
     assert result["data"][CONF_USER_CODE] == "user1"
 
@@ -903,7 +949,49 @@ async def test_options_scan_success(hass: HomeAssistant) -> None:
 async def test_options_scan_error(hass: HomeAssistant) -> None:
     """Test the options scan step handling a login error."""
     flow, _ = build_options_flow(hass, login_success=False)
-    flow._qr_user_code = "user1"
     result = await flow.async_step_scan({})
+    assert result["type"] in (
+        FlowResultType.SHOW_PROGRESS,
+        FlowResultType.SHOW_PROGRESS_DONE,
+    )
+    result = await _finish_qr_scan(flow)
     assert result["step_id"] == "qr"
-    assert result["errors"]["base"] == "login_error"  # type: ignore[index]
+    assert result["errors"]["base"] == "login_error"
+
+
+async def test_lookup_credentials_forwards_product_hint(hass: HomeAssistant) -> None:
+    """A decoded product ID reaches both credential lookup attempts."""
+    flow = build_flow(hass)
+    manager = SimpleNamespace(
+        get_device_credentials_by_uuid=AsyncMock(return_value=None),
+        account_lookup_failed=False,
+    )
+
+    credentials, refresh_failed = await flow._async_lookup_credentials(
+        cast(Any, manager), "AA:BB:CC:DD:EE:FF", "1234567890abcdef", "hquo4gah"
+    )
+
+    assert credentials is None
+    assert refresh_failed is False
+    assert manager.get_device_credentials_by_uuid.await_args_list == [
+        call("1234567890abcdef", force_update=False, product_id="hquo4gah"),
+        call("1234567890abcdef", force_update=True, product_id="hquo4gah"),
+    ]
+
+
+async def test_lookup_credentials_reports_account_lookup_failure(
+    hass: HomeAssistant,
+) -> None:
+    """A failed account-wide fallback is reported as a cloud refresh failure."""
+    flow = build_flow(hass)
+    manager = SimpleNamespace(
+        get_device_credentials_by_uuid=AsyncMock(return_value=None),
+        account_lookup_failed=True,
+    )
+
+    credentials, refresh_failed = await flow._async_lookup_credentials(
+        cast(Any, manager), "AA:BB:CC:DD:EE:FF", "1234567890abcdef", "hquo4gah"
+    )
+
+    assert credentials is None
+    assert refresh_failed is True

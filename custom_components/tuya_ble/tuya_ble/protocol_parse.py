@@ -478,8 +478,10 @@ class TuyaBLEProtocolParseMixin(TuyaBLEProtocolSendMixin):
             raise TuyaBLEDataLengthError()
         dp_seq_num = int.from_bytes(data[:2], "big")
         flags = data[2]
-        _ts, dp_pos = self._parse_timestamp(data, 3)
-        self._parse_datapoints_v3(time.time(), flags, data, dp_pos)
+        # Keep the signed event time. Substituting the arrival time would make
+        # a replayed unlock look like a press that is happening now.
+        ts, dp_pos = self._parse_timestamp(data, 3)
+        self._parse_datapoints_v3(ts, flags, data, dp_pos)
         response = pack(">HBB", dp_seq_num, flags, 0)
         self._track_send_response_task(
             asyncio.create_task(
@@ -546,6 +548,7 @@ class TuyaBLEProtocolParseMixin(TuyaBLEProtocolSendMixin):
         if response_to == 0:
             return
         future = self._input_expected_responses.pop(response_to, None)
+        self._input_expected_codes.pop(response_to, None)
         # A waiter that timed out or was cancelled may still be awaiting its
         # cleanup; a late response to it must not break the parser.
         if future is None or future.done():

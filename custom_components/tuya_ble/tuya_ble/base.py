@@ -37,7 +37,7 @@ from .const import (
     TuyaBLEDataPointType,
 )
 from .datapoints import TuyaBLEDataPoint, TuyaBLEDataPoints
-from .exceptions import TuyaBLEDeviceError
+from .exceptions import TuyaBLEConnectionLostError, TuyaBLEDeviceError
 from .manager import AbstractTuyaBLEDeviceManager, TuyaBLEDeviceCredentials
 from .protocol_mixin import (
     BLE_CONNECTION_EXCEPTIONS,
@@ -636,14 +636,27 @@ class TuyaBLEDevice(TuyaBLEProtocol, TuyaBLEConnectionProfile):
         await self._discard_client(client)
 
     def _cancel_pending_responses(self) -> None:
-        """Fail every awaited response so no sender waits for its full timeout."""
-        pending = list(self._input_expected_responses.items())
+        """Fail every awaited response so no sender waits for its full timeout.
+
+        A dropped link, not the device, ends these waits: raising
+        TuyaBLEConnectionLostError keeps the failure catchable as the
+        TuyaBLEDeviceError that callers already handle, without a message that
+        claims the device returned an error code.
+        """
+        pending = [
+            (seq_num, future, self._input_expected_codes.get(seq_num))
+            for seq_num, future in self._input_expected_responses.items()
+        ]
         self._input_expected_responses.clear()
-        for seq_num, future in pending:
+        self._input_expected_codes.clear()
+        for seq_num, future, code in pending:
             if not future.done():
-                future.set_exception(TuyaBLEDeviceError(0))
+                future.set_exception(TuyaBLEConnectionLostError())
             _LOGGER.debug(
-                "%s: Cancelled pending response for packet #%s", self.address, seq_num
+                "%s: Cancelled pending response for packet #%s (%s)",
+                self.address,
+                seq_num,
+                code.name if code is not None else "unknown",
             )
 
     async def _ensure_connected(self) -> None:
@@ -668,6 +681,16 @@ class TuyaBLEDevice(TuyaBLEProtocol, TuyaBLEConnectionProfile):
                 raise TuyaBLEDeviceError(0)
             await self._connect_with_retries()
         self._log_connection_status()
+
+    @property
+    def connection_generation(self) -> int:
+        """Return how many BLE sessions have been established for this device.
+
+        A replaced connection bumps it, so a command can tell whether the
+        session that accepted its setup is still the one sending the
+        follow-up write, even when no disconnect callback was delivered.
+        """
+        return self._connection_generation
 
     def _is_ready(self) -> bool:
         """Return True if the device is connected and paired."""

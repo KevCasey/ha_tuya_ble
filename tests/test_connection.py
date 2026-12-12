@@ -23,6 +23,7 @@ from custom_components.tuya_ble.tuya_ble.const import (
     TuyaBLECode,
 )
 from custom_components.tuya_ble.tuya_ble.exceptions import (
+    TuyaBLEConnectionLostError,
     TuyaBLEDataCRCError,
     TuyaBLEDataFormatError,
     TuyaBLEDataLengthError,
@@ -726,6 +727,19 @@ def test_nonzero_result_sets_exception() -> None:
         future.result()
 
 
+async def test_resolve_expected_response_clears_command_code() -> None:
+    """A resolved response does not leave its command code registered."""
+    h = ProtocolHarness()
+    future: asyncio.Future[int] = asyncio.get_running_loop().create_future()
+    h.device._input_expected_responses[1] = future
+    h.device._input_expected_codes[1] = TuyaBLECode.FUN_SENDER_DEVICE_INFO
+
+    h.device._resolve_expected_response(1, 0)
+
+    assert future.result() == 0
+    assert not h.device._input_expected_codes
+
+
 def test_valid_packet_with_extra_crc_data() -> None:
     """Valid CRC on extra-length data should not raise."""
     h = ProtocolHarness()
@@ -1044,6 +1058,83 @@ async def test_cancel_pending_responses_skips_settled_future() -> None:
     assert not dev._input_expected_responses
     assert settled.result() == 1
     assert pending.done()
+
+
+async def test_cancel_pending_responses_logs_command_name(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """The cancellation log names the command whose response was dropped."""
+    dev = make_device(manager=FakeBLEManager(make_credentials()))
+    tracked: asyncio.Future[int] = asyncio.Future()
+    untracked: asyncio.Future[int] = asyncio.Future()
+    dev._input_expected_responses[1] = tracked
+    dev._input_expected_codes[1] = TuyaBLECode.FUN_SENDER_DEVICE_INFO
+    dev._input_expected_responses[2] = untracked
+
+    with caplog.at_level(logging.DEBUG):
+        dev._cancel_pending_responses()
+
+    assert (
+        "Cancelled pending response for packet #1 (FUN_SENDER_DEVICE_INFO)"
+        in caplog.text
+    )
+    assert "Cancelled pending response for packet #2 (unknown)" in caplog.text
+    assert not dev._input_expected_responses
+    assert not dev._input_expected_codes
+    assert tracked.done()
+    assert untracked.done()
+
+
+async def test_cancel_pending_responses_reports_connection_lost() -> None:
+    """A cancelled wait must not be presented as a code the device sent."""
+    dev = make_device(manager=FakeBLEManager(make_credentials()))
+    pending: asyncio.Future[int] = asyncio.Future()
+    dev._input_expected_responses[1] = pending
+
+    dev._cancel_pending_responses()
+
+    with pytest.raises(TuyaBLEConnectionLostError, match="connection lost") as info:
+        pending.result()
+    assert isinstance(info.value, TuyaBLEDeviceError)
+    assert "error code" not in str(info.value)
+
+
+def test_disconnect_fails_pending_response_with_connection_lost() -> None:
+    """The disconnect callback rejects the response its link can no longer carry."""
+    dev = make_device(manager=FakeBLEManager(make_credentials()))
+    client = FakeBleakClient(is_connected=True)
+    dev._client = client  # type: ignore[assignment]
+    pending: asyncio.Future[int] = asyncio.Future()
+    dev._input_expected_responses[1] = pending
+
+    dev._disconnected(client)  # type: ignore[arg-type]
+
+    with pytest.raises(TuyaBLEConnectionLostError):
+        pending.result()
+
+
+async def test_disconnect_during_device_info_logs_connection_lost(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """A drop while DEVICE_INFO is awaited logs a disconnect, not a device error."""
+    dev = make_device(manager=FakeBLEManager(make_credentials()))
+    dev.initialize_with_credentials(make_credentials())
+    client = FakeBleakClient(is_connected=True)
+    dev._client = client  # type: ignore[assignment]
+
+    with caplog.at_level(logging.DEBUG):
+        task = asyncio.create_task(dev._try_send_device_info())
+        for _ in range(20):
+            await asyncio.sleep(0)
+            if client.writes:
+                break
+        assert client.writes
+        dev._disconnected(client)  # type: ignore[arg-type]
+        assert await task is False
+
+    assert "Connection lost while sending device info request" in caplog.text
+    assert "error code" not in caplog.text
+    assert all(record.exc_info is None for record in caplog.records)
 
 
 async def test_ensure_connected_logs_status_after_connecting() -> None:

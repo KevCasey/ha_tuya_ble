@@ -34,7 +34,12 @@ Programming (series of actions) is implemented for Fingerbot Plus. Exposed entit
 - **SS302 Temperature Humidity Sensor** (product_id `6lbesej0`): temperature (DP 1, tenths of a degree), humidity (DP 2) and battery (DP 4). No calibration or temperature-unit entities, because the source mapping deliberately left them out.
 - **TH05 / TH05F Temperature Humidity Sensor** (product_ids `vyfoip9h`, `1jvidcsf`): temperature (DP 1, tenths of a degree), humidity (DP 2) and battery (DP 4), a disabled-by-default °C/°F select (DP 9) that the temperature sensor follows, and disabled-by-default temperature (DP 23, −2.0 to 2.0 °C) and humidity (DP 24, −10 to 10 %) calibration. DP layout from the tuya-local TH05-BLE definition.
 - **RainPoint TCS024B Soil Moisture Sensor** (product_id `j5mynqs3`): soil temperature (DP 1, whole degrees Celsius), soil moisture (DP 2) and battery percentage (DP 4). DP layout from the Tuya cloud schema and the tuya-local TCS024B definition. The cloud schema claims one decimal for DP 1; it is mapped unscaled, as tuya-local does, because the cloud reported 14 for an outdoor soil reading. No °C/°F select: this product's cloud schema has no DP 9.
+- **Luminea Home Control ZX-7662** (product_id `2u2pufry`, advertised as TH05): temperature (DP 1, tenths of a degree), humidity (DP 2) and battery (DP 4), and a disabled-by-default °C/°F select (DP 9) that the temperature sensor follows. DP layout from the device's cloud schema; verified on two devices. DPs 23 and 24 stay unmapped because the schema has no metadata for them.
 - **Temperature Humidity Sensor** (product_id `ccqhvfjx`): temperature (DP 1, tenths of a degree), humidity (DP 2) and battery (DP 4), from the reporter's BLE debug logs. DPs 9, 23 and 24 stay unmapped because their meaning is unconfirmed.
+
+## Luminance sensors (category_id `ldcg`)
+
+- **Brightness Thermometer (BLE Version)** (product_id `nbb3feq2`): illuminance (DP 2, lx), temperature (DP 6, tenths of a degree), humidity (DP 7, tenths of a percent) and battery (DP 4). DP layout from the device's cloud schema; verified on a real device. DP 9 (brightness sensitivity, a 10–100 lx setting) stays unmapped.
 
 ## CO2 sensors (category_id `co2bj`)
 
@@ -62,9 +67,9 @@ doorbell event; other lock doorbell mappings await device evidence.
 
 - Smart Lock (product_ids `ludzroix`, `isk2p555`, `uamrw6h3`, `sidhzylo`, `mqc2hevy`, `a6nttc41`, `okkyfgfs`, `k53ok3u9`). Supports lock/unlock, alarm events, door status, and per-device unlock tracking (BLE, fingerprint, password, card, phone remote, dynamic code).
 - Unnamed lock (product_id `bvclwu9b`). Lock/unlock on DP 47 from the `_category_ms.yaml` default, plus battery, door status and lock alarm status.
-- Bluetooth Cabinet Lock (`gumrixyt`, #220). The firmware's numbered cloud schema has no DP 40 or 47: battery on DP 8, low-battery alarm on DP 21, the automatic-lock setting on DP 33, and the passwordless key pair on DP 60/61. Lock and unlock send a one-time key command; Open sends an unverified command. The lock state stays unknown because no bolt report is known. DP 60/61 values are redacted. The device does not answer status requests, so on-demand status polling is not recommended.
+- Bluetooth Cabinet Lock (`gumrixyt`, experimental, #220, #263). The firmware's numbered cloud schema has no DP 40 or 47: battery on DP 8, low-battery alarm on DP 21, the automatic-lock setting on DP 33, and the passwordless key pair on DP 60/61. Commands activate a one-time key on DP60 and wait for a fresh successful reply before sending DP61 separately. Replies carry no request identifier, so a delayed reply for the same member cannot be told apart from the current one; replies left by an abandoned attempt are drained before the next sequence. Unlocking physically released the reporter's cabinet latch with this sequence; the latch automatically returns to the locked position. Open uses the same unlock sequence. Hardware validation covers one device. The lock state stays unknown because no bolt report is known. DP 60/61 values are redacted. The device does not answer status requests, so on-demand status polling is not recommended.
 - TenixLox KB150A (product_id `0binhnjg`). Lock/unlock on DP 47, plus battery, alarm events and the lock motor-state switch.
-- Pulido P13 (product_id `kdq0tdbz`). Lock/unlock on DP 47, plus alarm events and the lock motor-state switch.
+- Pulido P13 (product_id `kdq0tdbz`, when reported as category `ms`). Lock/unlock on DP 47, plus alarm events and the lock motor-state switch. Units reporting `jtmspro` use the separate descriptor below.
 
 Additional products:
 
@@ -94,6 +99,7 @@ New descriptors (see [DP evidence](docs/PRIMARY_LOCKS.md)):
 - **Smart Lock C-014S** (`djrqe0q6`, also sold as LOOCK A04 TUYA): DP46 lock / empty-RAW DP71 unlock, DP47 state, battery, alarm, last-used user IDs, automatic-lock switch, auto-lock delay (3–600 s), volume and verification mode, and a DP24 doorbell event.
 - **Drawer Lock CTL20** (`tkbdvrzr`): timestamped DP71 unlock button only; no reliable lock-state DP. Other CTL20H-like mappings need this product's redacted schema before they can be added.
 - **Drawer Lock** (`ahz7wpy9`, #257): battery, DP47 motor state, DP40 door status (unknown/open/closed) and last-used Bluetooth/remote-phone user IDs (disabled by default). DP71 `ble_unlock_check` is marked sensitive but no unlock command is exposed: the BLE handshake has not completed and no unlock payload was captured.
+- **Pulido P13** (`kdq0tdbz`, #296): for units reporting `jtmspro` rather than `ms`. Battery state, DP47 motor state and DP40 door status, the 14-value lock alarm, last-used fingerprint/password/card/Bluetooth/temporary/remote-phone/remote-voice IDs (disabled by default), and the verified volume, reverse-lock, automatic-lock and auto-lock-delay settings. No lock or unlock command is exposed: DP47 is status-only, the RAW key/check DPs 61/71/73 are marked sensitive, and no BLE report or unlock payload was captured.
 
 Timestamped unlock needs the cloud `ble_unlock_check` captured during initial setup;
 an older entry can refresh it through **Refresh the lock unlock check** in the
@@ -101,7 +107,7 @@ integration options (link your Smart Life or Tuya account with **Log in again wi
 the QR code** there first if no cloud login is stored), without removing the device.
 Never share that check or DP71 values.
 
-**FB61 keypad lock** (`cwbkvo2r`) is reported working via a Bluetooth proxy on Home Assistant with a Tuya BLE v2.10.0 build that includes this descriptor (contributor hardware report). It exposes last-used fingerprint, password, dynamic, card and Bluetooth user IDs (DP 12/13/14/15/19), volume (DP 31: mute/low/normal/high), an automatic-lock switch (DP 33) and auto-lock time (DP 36, 1–1800 s as reported). Unlocks on this keypad trigger a separate smart lock, and no truthful locked-state data point has been confirmed, so the descriptor has no lock entity.
+**FB61 keypad lock** (`cwbkvo2r`) is reported working via a Bluetooth proxy on Home Assistant with a Tuya BLE v2.10.0 build that includes this descriptor (contributor hardware report). It exposes last-used fingerprint, password, dynamic, card and Bluetooth user IDs (DP 12/13/14/15/19), volume (DP 31: mute/low/normal/high), an automatic-lock switch (DP 33) and auto-lock time (DP 36, 1–1800 s as reported). Unlocks on this keypad trigger a separate smart lock, and no truthful locked-state data point has been confirmed, so the descriptor has no lock entity. The last user id is restored after a restart, including when the status dump arrives before the sensor is added. A live unlock is a packet that contains only these unlock data points. One id is published again when the same user unlocks; a packet with several ids publishes only the id that changed, so a stale companion does not fire. A status dump, including the values the lock sends again after a restart or reconnect, does not change the sensor. A signed event time is kept, and an unlock whose device clock is more than two minutes behind is ignored and logged. Availability follows the lock's connection.
 
 Additional products:
 
