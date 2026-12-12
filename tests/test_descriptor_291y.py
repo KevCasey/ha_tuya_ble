@@ -25,6 +25,7 @@ def test_291y_descriptor() -> None:
 
     (state,) = product.get("binary_sensor")
     assert state.dp_id == 47
+    assert state.translation_key == "lock_motor_state"
     assert state.device_class == "lock"
     assert state.force_add
 

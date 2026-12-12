@@ -13,7 +13,7 @@ entities:
       entity_category: diagnostic
   binary_sensor:
     - dp_id: 47
-      name: Lock State
+      translation_key: lock_motor_state
       device_class: lock
       force_add: true
   switch:
